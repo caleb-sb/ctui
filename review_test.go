@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -67,5 +68,64 @@ func TestUnpackTuicr(t *testing.T) {
 	}
 	if _, bundled, _ := tuicrPath(Config{TuicrCmd: "sh"}); bundled {
 		t.Error("tuicr_cmd should win over the bundled copy")
+	}
+}
+
+func TestSortRepos(t *testing.T) {
+	repos := []repoInfo{{Name: "a"}, {Name: "b", Ahead: 1}, {Name: "c", Ahead: -1}, {Name: "d", Dirty: 2}}
+	sortRepos(repos)
+	var got []string
+	for _, ri := range repos {
+		got = append(got, ri.Name)
+	}
+	if want := "b d a c"; strings.Join(got, " ") != want {
+		t.Errorf("order %v, want %s", got, want)
+	}
+	if n := len(changedRepos(repos)); n != 2 {
+		t.Errorf("changed: %d, want 2", n)
+	}
+}
+
+// With one changed submodule, d skips the picker, and you're back on the dashboard after tuicr.
+// With two, it opens the picker, and you stay in it after tuicr.
+func TestStartReviewSkipsPicker(t *testing.T) {
+	dir := t.TempDir()
+	run := func(d string, args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-C", d, "-c", "user.name=t", "-c", "user.email=t@example.com"}, args...)...)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	for _, s := range []string{"api", "web"} {
+		p := filepath.Join(dir, s)
+		if err := os.MkdirAll(p, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		run(p, "init", "-q", "-b", "main")
+		run(p, "commit", "-q", "--allow-empty", "-m", "init")
+	}
+	dirty := func(s string) {
+		if err := os.WriteFile(filepath.Join(dir, s, "x"), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	dirty("api")
+
+	m := &model{cfg: Config{Root: dir, TuicrCmd: "true"}}
+	r := row{Ticket: "PROJ-1", WT: &Worktree{Ticket: "PROJ-1", Path: dir, Repos: []string{"web", "api"}}}
+	if cmd := m.startReview(r); cmd == nil || m.mode != mNormal || !m.reviewDirect {
+		t.Fatalf("one changed: cmd %v, mode %v, direct %v; want tuicr straight away", cmd != nil, m.mode, m.reviewDirect)
+	}
+	m.tuicrDone(tuicrDoneMsg{ticket: "PROJ-1", repo: m.repos[0]})
+	if m.mode != mNormal {
+		t.Errorf("after tuicr with the picker skipped: mode %v, want the dashboard", m.mode)
+	}
+
+	dirty("web")
+	m = &model{cfg: Config{Root: dir, TuicrCmd: "true"}}
+	m.rows = []row{r}
+	if cmd := m.startReview(r); cmd != nil || m.mode != mReview {
+		t.Fatalf("two changed: cmd %v, mode %v; want the picker", cmd != nil, m.mode)
 	}
 }

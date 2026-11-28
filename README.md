@@ -71,16 +71,19 @@ or the fade looks stepped.
 
 ## Reviewing diffs
 
-`d` opens the review picker for the selected ticket. It replaces the ticket list with the submodules
-checked out in the ticket's worktree, each with its branch and how much has changed:
+`d` reviews the selected ticket's changes. If only one submodule in its worktree has changes (commits
+or uncommitted files), `d` runs tuicr there straight away, and you're back on the dashboard when it
+exits. Otherwise it opens the review picker over the dashboard. The picker lists the checked-out
+submodules with their branch and how much has changed, with the changed ones first:
 
 ```
-╭─ review  FEAT PROJ-5175 ──────────────────────── … › spec › [ tests ◆ ] › implement › checks › mr › … ─╮
-│ ▌ web-app      PROJ-5175-sso-login  2 commits                                                          │
-│   billing-api  PROJ-5175-sso-login  1 commit · 2 files dirty                                           │
-│   shared-lib   (detached)           no changes                                                         │
-╰────────────────────────────────────────────────────────────────────────────────────────────────────────╯
- enter review in tuicr  ·  a approve  ·  l open session  ·  esc back
+╭─ review  FEAT PROJ-5175 ─────────────────────────────────────╮
+│ ▌ web-app      PROJ-5175-sso-login  2 commits                │
+│   billing-api  PROJ-5175-sso-login  1 commit · 2 files dirty │
+│   shared-lib   (detached)           no changes               │
+│                                                              │
+│ enter review · a approve · l open session · esc close        │
+╰──────────────────────────────────────────────────────────────╯
 ```
 
 - `enter` runs [tuicr](https://github.com/agavra/tuicr) in that submodule. Pick the commits to review
@@ -89,7 +92,7 @@ checked out in the ticket's worktree, each with its branch and how much has chan
 - Quitting tuicr without exporting (`:q`) sends nothing and changes nothing. The comments stay in tuicr
   for next time.
 - `a` sends `approve_prompt` ("Approved, carry on.") and is only available while the ticket is waiting
-  for your approval (◆).
+  for your approval (◆). It works on the dashboard too.
 - `l` opens the session, if you'd rather write to Claude yourself.
 - To copy code from tuicr without sending anything, select it in visual mode (`V`, then `j`/`k`) and
   press `y`: with a selection, `y` copies it to the clipboard instead of exporting.
@@ -147,6 +150,7 @@ bind-key C-d run-shell "tmux select-window -t '=claude:dash' && tmux switch-clie
 | `n` | new session. Type `5170` or `PROJ-5170` and Claude starts in `main/` with `start_prompt`, or a name for an exploration. |
 | `i` | send a reply without switching (blocked while a prompt is showing) |
 | `d` | review the worktree's submodules in tuicr (see above) |
+| `a` | approve the stage (only while the ticket is waiting for your approval, ◆) |
 | `f` | send `finish_prompt` (Claude checks it's pushed, then runs `finish-feature`) |
 | `x` | kill the Claude window (keeps the worktree) |
 | `r`, `?`, `q` | refresh, help, quit (`esc` also quits in popup mode) |

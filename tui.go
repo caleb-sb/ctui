@@ -81,6 +81,7 @@ type model struct {
 
 	mode         mode
 	reviewTicket string
+	reviewDirect bool // the picker was skipped because only one submodule has changes
 	repos        []repoInfo
 	repoCur      int
 
@@ -499,7 +500,11 @@ func (m *model) updateNormal(msg tea.KeyMsg) tea.Cmd {
 		}
 	case "d":
 		if ok {
-			m.startReview(r)
+			return m.startReview(r)
+		}
+	case "a":
+		if ok {
+			m.approve(r)
 		}
 	case "x":
 		if ok && r.alive() {

@@ -83,19 +83,43 @@ type tuicrDoneMsg struct {
 	err    error
 }
 
-func (m *model) startReview(r row) {
+func (m *model) startReview(r row) tea.Cmd {
 	switch {
 	case r.WT == nil:
 		m.say(false, "%s has no worktree yet", r.Ticket)
-		return
+		return nil
 	case len(r.WT.Repos) == 0:
 		m.say(false, "%s has no submodules checked out", r.Ticket)
-		return
+		return nil
 	}
 	m.reviewTicket = r.Ticket
-	m.loadRepos(r)
 	m.repoCur = 0
+	m.loadRepos(r)
+	// Only one submodule has changes: skip the picker and review it straight away.
+	if changed := changedRepos(m.repos); len(changed) == 1 {
+		m.reviewDirect = true
+		return m.runTuicr(changed[0])
+	}
+	m.reviewDirect = false
 	m.mode = mReview
+	return nil
+}
+
+func (ri repoInfo) changed() bool { return ri.Ahead > 0 || ri.Dirty > 0 }
+
+func changedRepos(repos []repoInfo) []repoInfo {
+	var out []repoInfo
+	for _, ri := range repos {
+		if ri.changed() {
+			out = append(out, ri)
+		}
+	}
+	return out
+}
+
+// sortRepos puts submodules with changes first, keeping their order otherwise.
+func sortRepos(repos []repoInfo) {
+	sort.SliceStable(repos, func(i, j int) bool { return repos[i].changed() && !repos[j].changed() })
 }
 
 func (m *model) loadRepos(r row) {
@@ -106,6 +130,7 @@ func (m *model) loadRepos(r row) {
 	for _, sub := range r.WT.Repos {
 		m.repos = append(m.repos, repoStatus(filepath.Join(r.WT.Path, sub)))
 	}
+	sortRepos(m.repos)
 	m.repoCur = min(m.repoCur, max(0, len(m.repos)-1))
 }
 
@@ -144,6 +169,9 @@ func (m *model) tuicrDone(msg tuicrDoneMsg) {
 	m.refresh(true)
 	if r, ok := m.reviewRow(); ok {
 		m.loadRepos(r)
+	}
+	if m.reviewDirect {
+		m.mode = mNormal // you never saw the picker, so don't land in it
 	}
 	if msg.err != nil {
 		m.say(false, "tuicr: %v", msg.err)

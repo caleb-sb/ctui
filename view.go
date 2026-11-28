@@ -87,9 +87,6 @@ func (m *model) View() string {
 	// details is fixed, and the preview gets the rest
 	const detailsH = 5
 	listBody := min(max(1, len(m.rows)), max(1, avail/3-2))
-	if m.mode == mReview {
-		listBody = min(max(1, len(m.repos)), max(1, avail/3-2))
-	}
 	listH := listBody + 2
 	previewH := avail - listH - detailsH
 	if previewH < 3 {
@@ -118,10 +115,6 @@ func (m *model) View() string {
 	}
 	out := []string{panel(stTitle.Render("ctui")+stDim.Render("  "+tildify(m.cfg.Root)), m.counts(), list, w, listH)}
 	r, ok := m.selected()
-	if m.mode == mReview {
-		r, ok = m.reviewRow()
-		out = []string{m.pickerPanel(r, w, listH)}
-	}
 
 	// ── details ──
 	if ok {
@@ -155,7 +148,38 @@ func (m *model) View() string {
 		out = append(out, panel(stDim.Render("session"), "", lines, w, previewH))
 	}
 
-	return strings.Join(out, "\n") + "\n" + m.footer()
+	screen := strings.Join(out, "\n")
+	if m.mode == mReview {
+		if rr, ok := m.reviewRow(); ok {
+			screen = m.withModal(screen, m.pickerModal(rr))
+		}
+	}
+	return screen + "\n" + m.footer()
+}
+
+// withModal dims the screen behind and draws box in the middle of it.
+func (m *model) withModal(screen, box string) string {
+	lines := strings.Split(screen, "\n")
+	for i, l := range lines {
+		lines[i] = stFaint.Render(ansi.Strip(l))
+	}
+	boxLines := strings.Split(box, "\n")
+	bw := lipgloss.Width(box)
+	x := max(0, (m.w-bw)/2)
+	y := max(0, (len(lines)-len(boxLines))/2)
+	for i, bl := range boxLines {
+		if y+i >= len(lines) {
+			break
+		}
+		bg := lines[y+i]
+		left := ansi.Truncate(bg, x, "")
+		if pad := x - ansi.StringWidth(left); pad > 0 {
+			left += strings.Repeat(" ", pad)
+		}
+		right := ansi.TruncateLeft(bg, x+bw, "")
+		lines[y+i] = left + "\x1b[0m" + bl + "\x1b[0m" + right
+	}
+	return strings.Join(lines, "\n")
 }
 
 // rowLine renders a list entry: selection bar, status icon, work type, ticket, stage pipeline.
@@ -187,16 +211,36 @@ func (m *model) rowLine(r row, sel bool, inner, typeW, ticketW int) string {
 	return line
 }
 
-// pickerPanel is the review picker: the submodules checked out in the ticket's worktree.
-func (m *model) pickerPanel(r row, w, h int) string {
-	inner := w - 4
+// pickerModal is the review picker: the submodules checked out in the ticket's worktree, in a
+// box over the dashboard. Submodules with changes come first; the rest are dimmed.
+func (m *model) pickerModal(r row) string {
 	nameW, branchW, sumW := 0, 0, 0
 	for _, ri := range m.repos {
 		nameW, branchW, sumW = max(nameW, len(ri.Name)), max(branchW, len(ri.Branch)), max(sumW, len(ri.summary()))
 	}
+	title := stTitle.Render("review")
+	if r.Type != "" {
+		title += "  " + typeStyle(r).Bold(true).Render(typeLabel(r))
+	}
+	title += " " + lipgloss.NewStyle().Bold(true).Render(m.reviewTicket)
+
+	var hint []string
+	hint = append(hint, stKey.Render("enter")+" "+stDim.Render("review"))
+	if r.atGate() {
+		hint = append(hint, stKey.Render("a")+" "+stDim.Render("approve"))
+	}
+	hint = append(hint, stKey.Render("l")+" "+stDim.Render("open session"), stKey.Render("esc")+" "+stDim.Render("close"))
+	hintLine := strings.Join(hint, stFaint.Render(" · "))
+
+	inner := 2 + nameW + 2 + branchW + 2 + sumW + 1
+	inner = max(inner, lipgloss.Width(title)+4, lipgloss.Width(hintLine))
+	inner = min(inner, m.w-8)
+	w := inner + 4
+
+	maxRows := max(1, m.h-10)
+	start := max(0, m.repoCur-maxRows+1)
 	var body []string
-	start := max(0, m.repoCur-(h-3))
-	for i := start; i < len(m.repos); i++ {
+	for i := start; i < min(len(m.repos), start+maxRows); i++ {
 		ri, sel := m.repos[i], i == m.repoCur
 		bg := func(s lipgloss.Style) lipgloss.Style {
 			if sel {
@@ -209,11 +253,11 @@ func (m *model) pickerPanel(r row, w, h int) string {
 		if sel {
 			bar = bg(stTitle).Render("▌")
 		}
-		sumSt := stLabel
-		if ri.summary() == "no changes" {
-			sumSt = stFaint
+		nameSt, sumSt := lipgloss.NewStyle().Bold(true), stLabel
+		if !ri.changed() {
+			nameSt, sumSt = stDim, stFaint
 		}
-		line := bar + plain.Render(" ") + bg(lipgloss.NewStyle().Bold(true)).Render(fmt.Sprintf("%-*s", nameW, ri.Name)) +
+		line := bar + plain.Render(" ") + bg(nameSt).Render(fmt.Sprintf("%-*s", nameW, ri.Name)) +
 			plain.Render("  ") + bg(stDim).Render(fmt.Sprintf("%-*s", branchW, ri.Branch)) +
 			plain.Render("  ") + bg(sumSt).Render(fmt.Sprintf("%-*s", sumW, ri.summary()))
 		if pad := inner - ansi.StringWidth(line); pad > 0 {
@@ -221,16 +265,8 @@ func (m *model) pickerPanel(r row, w, h int) string {
 		}
 		body = append(body, line)
 	}
-	title := stTitle.Render("review")
-	if r.Type != "" {
-		title += "  " + typeStyle(r).Bold(true).Render(typeLabel(r))
-	}
-	title += " " + lipgloss.NewStyle().Bold(true).Render(m.reviewTicket)
-	right := ""
-	if r.hasStage() {
-		right = m.pipeline(r, func(s lipgloss.Style) lipgloss.Style { return s }, max(10, w/2))
-	}
-	return panel(title, right, body, w, h)
+	body = append(body, "", hintLine)
+	return panel(title, "", body, w, len(body)+2)
 }
 
 func typeColour(r row) lipgloss.Color {
@@ -402,13 +438,13 @@ func (m *model) footer() string {
 		}
 		return " " + stErr.Render(m.flash)
 	}
-	keys := [][2]string{{"j/k", "move"}, {"enter", "open"}, {"n", "new"}, {"i", "reply"}, {"d", "review"}, {"f", "finish"}, {"x", "kill"}, {"?", "help"}, {"q", "quit"}}
+	keys := [][2]string{{"j/k", "move"}, {"enter", "open"}, {"n", "new"}, {"i", "reply"}, {"d", "review"}}
+	if r, ok := m.selected(); ok && r.atGate() {
+		keys = append(keys, [2]string{"a", "approve"})
+	}
+	keys = append(keys, [][2]string{{"f", "finish"}, {"x", "kill"}, {"?", "help"}, {"q", "quit"}}...)
 	if m.mode == mReview {
-		keys = [][2]string{{"enter", "review in tuicr"}}
-		if r, ok := m.reviewRow(); ok && r.atGate() {
-			keys = append(keys, [2]string{"a", "approve"})
-		}
-		keys = append(keys, [2]string{"l", "open session"}, [2]string{"esc", "back"})
+		return " " + stDim.Render("pick a submodule to review")
 	}
 	var parts []string
 	for _, k := range keys {
@@ -424,7 +460,8 @@ func (m *model) helpView() string {
 		{"enter, l", "open the session (resumes the conversation if Claude isn't running)"},
 		{"n", "new session: a ticket (5170 or PROJ-5170) or an exploration name, then optionally what it's about"},
 		{"i", "send a reply to the selected session without switching to it"},
-		{"d", "review: pick a submodule and comment on its diff in tuicr; exporting (y) sends the comments"},
+		{"d", "review: comment on a submodule's diff in tuicr; exporting (y) sends the comments. Asks which submodule if more than one has changes"},
+		{"a", "approve the stage, while the ticket is waiting for your approval (◆)"},
 		{"f", "send the finish prompt (check it's pushed, then finish-feature)"},
 		{"x", "kill the Claude window (keeps the worktree)"},
 		{"r", "refresh now"},
