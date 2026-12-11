@@ -121,7 +121,7 @@ mkdir -p ~/.config/ctui && curl -fL -o ~/.config/ctui/config.toml \
 The binaries aren't notarized. On macOS a file downloaded with `curl` runs as-is. If you download it
 in a browser, clear the quarantine flag first: `xattr -d com.apple.quarantine ~/.local/bin/ctui`.
 
-Requires tmux (3.0+) and Claude Code. To build from source (Go 1.27+):
+Requires tmux (3.2+) and Claude Code. To build from source (Go 1.27+):
 `CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o ctui .`
 That build uses `tuicr` from `PATH`. To carry tuicr like the releases do (macOS arm64 and Linux x86-64),
 run `scripts/fetch-tuicr.sh` first and add `-tags bundle_tuicr`.
