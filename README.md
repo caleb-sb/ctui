@@ -133,6 +133,8 @@ The release binaries include [tuicr](https://github.com/agavra/tuicr) 0.30.0, wh
 
 - `ctui` outside tmux creates or attaches the `claude` tmux session, with the dashboard in a `dash` window.
 - `ctui --popup` runs once and quits after you open a session. It's meant for a tmux popup.
+- `ctui review TICKET` runs the dashboard's `d` review for one ticket and quits when you're done. It's meant
+  for a tmux popup over the ticket's Claude window, and puts the outcome (e.g. comments sent) on the status line.
 - With tmux-resurrect, ctui adds its commands to `@resurrect-processes` on the running server (not your
   tmux.conf). When `ctui` is what starts tmux, a restore brings back the dashboard and resumes Claude in each
   ticket window.
@@ -142,8 +144,12 @@ Suggested `~/.tmux.conf` bindings:
 ```tmux
 # prefix C-c: dashboard as a popup from anywhere
 bind-key C-c display-popup -E -w 90% -h 85% "ctui --popup"
-# prefix C-d: jump back to the dashboard window
-bind-key C-d run-shell "tmux select-window -t '=claude:dash' && tmux switch-client -t '=claude'"
+# prefix C-g: jump back to the dashboard window
+bind-key C-g run-shell "tmux select-window -t '=claude:dash' && tmux switch-client -t '=claude'"
+# prefix C-r: in a Claude window, review its ticket's diff in tuicr
+bind-key C-r if-shell -F '#{@ctui_ticket}' \
+  'display-popup -E -w 90% -h 90% "ctui review #{@ctui_ticket}"' \
+  'display-message "not a ctui session"'
 ```
 
 | key | action |

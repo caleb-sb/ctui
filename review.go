@@ -279,3 +279,39 @@ func (m *model) updateReview(msg tea.KeyMsg) tea.Cmd {
 	}
 	return nil
 }
+
+// runReview is `ctui review TICKET`: the d review for one ticket, without the dashboard. It quits
+// once tuicr exits (or the picker closes) and puts the outcome on the tmux status line, since it
+// usually runs in a popup that closes with it.
+func runReview(cfg Config, ticket string) error {
+	t, err := cfg.NormalizeTicket(ticket)
+	if err != nil {
+		return err
+	}
+	m := newModel(cfg, true)
+	m.reviewOnly = true
+	m.selectTicket(t)
+	r, ok := m.selected()
+	if !ok || r.Ticket != t {
+		return fmt.Errorf("no ticket %s", t)
+	}
+	m.startCmd = m.startReview(r)
+	if m.startCmd == nil && m.mode != mReview {
+		return fmt.Errorf("%s", m.flash)
+	}
+	if _, err := tea.NewProgram(m, tea.WithAltScreen()).Run(); err != nil {
+		return err
+	}
+	if m.flash != "" && inTmux() {
+		_, _ = tmux("display-message", m.flash)
+	}
+	return nil
+}
+
+// reviewOver quits `ctui review` once you're out of the review.
+func (m *model) reviewOver() tea.Cmd {
+	if m.reviewOnly && m.mode != mReview {
+		return tea.Quit
+	}
+	return nil
+}

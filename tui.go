@@ -64,8 +64,10 @@ const (
 type tickMsg time.Time
 
 type model struct {
-	cfg   Config
-	popup bool
+	cfg        Config
+	popup      bool
+	reviewOnly bool    // `ctui review`: just the review of reviewTicket, then quit
+	startCmd   tea.Cmd // run once the program starts: tuicr, for `ctui review`
 
 	rows   []row
 	cur    int
@@ -96,7 +98,7 @@ type model struct {
 	w, h int
 }
 
-func runTUI(cfg Config, popup bool) error {
+func newModel(cfg Config, popup bool) *model {
 	ti := textinput.New()
 	ti.CharLimit = 4000
 	if inTmux() {
@@ -106,7 +108,11 @@ func runTUI(cfg Config, popup bool) error {
 	}
 	m := &model{cfg: cfg, popup: popup, input: ti, now: time.Now()}
 	m.refresh(true)
-	_, err := tea.NewProgram(m, tea.WithAltScreen()).Run()
+	return m
+}
+
+func runTUI(cfg Config, popup bool) error {
+	_, err := tea.NewProgram(newModel(cfg, popup), tea.WithAltScreen()).Run()
 	return err
 }
 
@@ -118,7 +124,7 @@ func (m *model) tick() tea.Cmd {
 	return tea.Tick(d, func(t time.Time) tea.Msg { return tickMsg(t) })
 }
 
-func (m *model) Init() tea.Cmd { return m.tick() }
+func (m *model) Init() tea.Cmd { return tea.Batch(m.tick(), m.startCmd) }
 
 // ---------- data ----------
 
@@ -388,7 +394,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.tick()
 	case tuicrDoneMsg:
 		m.tuicrDone(msg)
-		return m, nil
+		return m, m.reviewOver()
 	case tea.KeyMsg:
 		switch m.mode {
 		case mNew, mReply:
@@ -404,7 +410,10 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.mode = mNormal
 			return m, nil
 		case mReview:
-			return m, m.updateReview(msg)
+			if cmd := m.updateReview(msg); cmd != nil {
+				return m, cmd
+			}
+			return m, m.reviewOver()
 		}
 		return m, m.updateNormal(msg)
 	}

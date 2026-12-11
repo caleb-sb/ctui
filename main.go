@@ -10,6 +10,7 @@ import (
 const usage = `usage:
   ctui            open the dashboard (attaches the tmux session if you're outside tmux)
   ctui --popup    run the TUI once, e.g. from tmux display-popup; quits after you open a session
+  ctui review TICKET       review the ticket's diff in tuicr (the dashboard's d), e.g. from a tmux popup
   ctui blurb TICKET TEXT   set the one-line ticket summary shown on the dashboard
   ctui type TICKET TYPE    set the kind of work (e.g. bug, feat, review) and print its stages
   ctui stage TICKET STAGE  set the stage the work is at
@@ -66,6 +67,16 @@ func main() {
 		err = runTUI(cfg, false)
 	case "--popup":
 		err = runTUI(cfg, true)
+	case "review":
+		if len(os.Args) != 3 {
+			fmt.Fprintln(os.Stderr, "usage: ctui review TICKET")
+			os.Exit(2)
+		}
+		err = runReview(cfg, os.Args[2])
+		if err != nil && inTmux() {
+			// From a popup, stderr vanishes as it closes; the status line keeps it.
+			_, _ = tmux("display-message", "ctui: "+err.Error())
+		}
 	default:
 		fmt.Fprint(os.Stderr, usage)
 		os.Exit(2)

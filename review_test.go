@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
 )
 
 func TestRepoStatus(t *testing.T) {
@@ -127,5 +129,32 @@ func TestStartReviewSkipsPicker(t *testing.T) {
 	m.rows = []row{r}
 	if cmd := m.startReview(r); cmd != nil || m.mode != mReview {
 		t.Fatalf("two changed: cmd %v, mode %v; want the picker", cmd != nil, m.mode)
+	}
+}
+
+// `ctui review` quits when tuicr exits with the picker skipped, and when you close the picker,
+// but not when tuicr exits back into the picker.
+func TestReviewOnlyQuits(t *testing.T) {
+	isQuit := func(cmd tea.Cmd) bool {
+		if cmd == nil {
+			return false
+		}
+		_, ok := cmd().(tea.QuitMsg)
+		return ok
+	}
+	ri := repoInfo{Name: "api"}
+
+	m := &model{cfg: Config{Root: t.TempDir()}, reviewOnly: true, reviewTicket: "PROJ-1", reviewDirect: true}
+	if _, cmd := m.Update(tuicrDoneMsg{ticket: "PROJ-1", repo: ri}); !isQuit(cmd) {
+		t.Error("tuicr exited with the picker skipped: want quit")
+	}
+
+	r := row{Ticket: "PROJ-1"}
+	m = &model{cfg: Config{Root: t.TempDir()}, reviewOnly: true, reviewTicket: "PROJ-1", rows: []row{r}, mode: mReview}
+	if _, cmd := m.Update(tuicrDoneMsg{ticket: "PROJ-1", repo: ri}); isQuit(cmd) {
+		t.Error("tuicr exited back into the picker: want it kept open")
+	}
+	if _, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEsc}); !isQuit(cmd) {
+		t.Error("esc in the picker: want quit")
 	}
 }
