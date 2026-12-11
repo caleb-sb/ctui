@@ -18,17 +18,18 @@ const (
 )
 
 type State struct {
-	State     string    `json:"state"`
-	Since     time.Time `json:"since"`   // when State last changed
-	Updated   time.Time `json:"updated"` // last hook event
-	Unread    bool      `json:"unread"`  // finished a turn you haven't looked at
-	Blurb     string    `json:"blurb"`   // one-line ticket summary, written by Claude through `ctui blurb`
-	Msg       string    `json:"msg"`
-	Tool      string    `json:"tool"` // last tool started (shown when we infer "working" from the screen)
-	Event     string    `json:"event"`
-	SessionID string    `json:"session_id"`
-	Pane      string    `json:"pane"`
-	Argv      []string  `json:"argv"` // what _exec should run
+	State      string    `json:"state"`
+	Since      time.Time `json:"since"`   // when State last changed
+	Updated    time.Time `json:"updated"` // last hook event
+	Unread     bool      `json:"unread"`  // finished a turn you haven't looked at
+	Blurb      string    `json:"blurb"`   // one-line ticket summary, written by Claude through `ctui blurb`
+	Msg        string    `json:"msg"`
+	Tool       string    `json:"tool"` // last tool started (shown when we infer "working" from the screen)
+	Event      string    `json:"event"`
+	SessionID  string    `json:"session_id"`
+	Pane       string    `json:"pane"`
+	Argv       []string  `json:"argv"`                  // what _exec should run
+	ResumeArgv []string  `json:"resume_argv,omitempty"` // what _exec runs after the first start
 
 	Type    string `json:"type,omitempty"`    // work type, set by Claude through `ctui type`
 	Stage   int    `json:"stage"`             // index into the type's stages, set through `ctui stage`

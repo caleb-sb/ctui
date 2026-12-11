@@ -58,6 +58,11 @@ func main() {
 			err = runTUI(cfg, false)
 		}
 	case "tui":
+		// `ctui tui` runs in the dash window. Tag it, since resurrect may have restored it untagged.
+		tagSelf("-w", "@ctui_dash", "1")
+		if exe, err := os.Executable(); err == nil {
+			registerResurrect(exe)
+		}
 		err = runTUI(cfg, false)
 	case "--popup":
 		err = runTUI(cfg, true)

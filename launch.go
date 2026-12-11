@@ -24,8 +24,9 @@ func launch(cfg Config, ticket, prompt, resumeID string) (Pane, error) {
 		return Pane{}, err
 	}
 	sid := resumeID
-	argv := append([]string{cfg.ClaudeCmd}, cfg.ClaudeArgs...)
-	argv = append(argv, "--settings", settings, "-n", ticket)
+	base := append([]string{cfg.ClaudeCmd}, cfg.ClaudeArgs...)
+	base = append(base, "--settings", settings, "-n", ticket)
+	argv := append([]string{}, base...)
 	if resumeID != "" {
 		argv = append(argv, "--resume", resumeID)
 	} else {
@@ -35,24 +36,26 @@ func launch(cfg Config, ticket, prompt, resumeID string) (Pane, error) {
 	if prompt != "" {
 		argv = append(argv, prompt)
 	}
+	resume := append(base, "--resume", sid)
 	if _, err := updateState(ticket, func(s *State) {
 		s.State, s.Msg, s.Unread = StStarting, "starting", false
-		s.SessionID, s.Argv = sid, argv
+		s.SessionID, s.Argv, s.ResumeArgv = sid, argv, resume
 	}); err != nil {
 		return Pane{}, err
 	}
 
 	// The window runs `ctui _exec TICKET`, which reads argv from the state file.
 	// That keeps the prompt clear of shell quoting (which differs between shells such as fish and sh).
-	shellCmd := shellQuote(exe) + " _exec " + ticket
+	shellCmd := paneCmd(exe, "_exec", ticket)
 	sess := cfg.TmuxSession
 	format := "#{pane_id}\t#{window_id}"
 	env := "-eCTUI_STATE_DIR=" + stateDir()
 	var out string
 	if hasSession(sess) {
-		out, err = tmux("new-window", "-d", "-t", "="+sess+":", "-n", ticket, "-c", cfg.MainDir(), env, "-P", "-F", format, shellCmd)
+		out, err = tmux(append([]string{"new-window", "-d", "-t", "=" + sess + ":", "-n", ticket, "-c", cfg.MainDir(), env, "-P", "-F", format}, shellCmd...)...)
 	} else {
-		out, err = tmux("new-session", "-d", "-s", sess, "-n", ticket, "-c", cfg.MainDir(), env, "-P", "-F", format, shellCmd)
+		out, err = tmux(append([]string{"new-session", "-d", "-s", sess, "-n", ticket, "-c", cfg.MainDir(), env, "-P", "-F", format}, shellCmd...)...)
+		registerResurrect(exe)
 	}
 	if err != nil {
 		return Pane{}, err
@@ -79,6 +82,7 @@ func runExec(ticket string) int {
 	}
 	os.Setenv("CTUI_TICKET", ticket)
 	os.Setenv("CTUI_STATE_DIR", stateDir())
+	tagSelf("-p", "@ctui_ticket", ticket)
 
 	// Catch SIGINT, don't ignore it: a caught signal is reset to the default in the child,
 	// so Claude handles Ctrl-C normally and the wrapper doesn't die on it.
@@ -87,7 +91,15 @@ func runExec(ticket string) int {
 
 	cmd := exec.Command(st.Argv[0], st.Argv[1:]...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
-	err := cmd.Run()
+	err := cmd.Start()
+	if err == nil && len(st.ResumeArgv) > 0 {
+		// Once the conversation exists, running _exec again (e.g. tmux-resurrect replaying it
+		// after a restart) must resume it rather than start it again with the first prompt.
+		_, _ = updateState(ticket, func(s *State) { s.Argv = s.ResumeArgv })
+	}
+	if err == nil {
+		err = cmd.Wait()
+	}
 	_, _ = updateState(ticket, func(s *State) { s.State = StExited })
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "\nctui: claude exited: %v\n", err)
@@ -109,19 +121,21 @@ func runDashboard(cfg Config) error {
 	if err != nil {
 		return err
 	}
-	tuiCmd := shellQuote(exe) + " tui"
+	tuiCmd := paneCmd(exe, "tui")
 	sess := cfg.TmuxSession
 	var win string
 	if !hasSession(sess) {
-		out, err := tmux("new-session", "-d", "-s", sess, "-n", "dash", "-c", cfg.MainDir(), "-P", "-F", "#{window_id}", tuiCmd)
+		out, err := tmux(append([]string{"new-session", "-d", "-s", sess, "-n", "dash", "-c", cfg.MainDir(), "-P", "-F", "#{window_id}"}, tuiCmd...)...)
 		if err != nil {
 			return err
 		}
 		win = strings.TrimSpace(out)
+		// Before continuum's restore starts (about a second after the server does).
+		registerResurrect(exe)
 	} else {
 		win = findDash(sess)
 		if win == "" {
-			out, err := tmux("new-window", "-t", "="+sess+":", "-n", "dash", "-c", cfg.MainDir(), "-P", "-F", "#{window_id}", tuiCmd)
+			out, err := tmux(append([]string{"new-window", "-t", "=" + sess + ":", "-n", "dash", "-c", cfg.MainDir(), "-P", "-F", "#{window_id}"}, tuiCmd...)...)
 			if err != nil {
 				return err
 			}

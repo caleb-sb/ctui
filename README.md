@@ -133,6 +133,9 @@ The release binaries include [tuicr](https://github.com/agavra/tuicr) 0.30.0, wh
 
 - `ctui` outside tmux creates or attaches the `claude` tmux session, with the dashboard in a `dash` window.
 - `ctui --popup` runs once and quits after you open a session. It's meant for a tmux popup.
+- With tmux-resurrect, ctui adds its commands to `@resurrect-processes` on the running server (not your
+  tmux.conf). When `ctui` is what starts tmux, a restore brings back the dashboard and resumes Claude in each
+  ticket window.
 
 Suggested `~/.tmux.conf` bindings:
 
