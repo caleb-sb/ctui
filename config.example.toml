@@ -8,7 +8,7 @@ main = "main"
 tmux_session = "claude"
 
 claude_cmd = "claude"
-claude_args = []            # e.g. ["--model", "opus"]
+claude_args = ["--model", "opus", "--effort", "medium"]   # extra args for every launch; [] for none
 
 # Typing "5170" in the new-session prompt becomes "PROJ-5170". Anything that isn't a ticket, such as
 # "login-mockups", starts an exploration of that name (see explore_prompt).

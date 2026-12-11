@@ -51,6 +51,7 @@ func defaultConfig() Config {
 		Main:          "main",
 		TmuxSession:   "claude",
 		ClaudeCmd:     "claude",
+		ClaudeArgs:    []string{"--model", "opus", "--effort", "medium"},
 		TicketPrefix:  "PROJ",
 		StartPrompt:   defaultStartPrompt,
 		ExplorePrompt: defaultExplorePrompt,

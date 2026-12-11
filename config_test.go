@@ -14,7 +14,6 @@ func TestExampleConfigMatchesDefaults(t *testing.T) {
 	}
 	want := defaultConfig()
 	want.Root = expandHome(want.Root)
-	got.ClaudeArgs = nil
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("example config differs from defaults:\n got %+v\nwant %+v", got, want)
 	}
