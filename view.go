@@ -465,7 +465,7 @@ func (m *model) helpView() string {
 		{"f", "send the finish prompt (check it's pushed, then remove-worktree)"},
 		{"x", "kill the Claude window (keeps the worktree)"},
 		{"r", "refresh now"},
-		{"q", "quit (esc also quits in --popup mode)"},
+		{"q", "quit and close the Claude windows; enter resumes them later (esc also quits in --popup mode, which closes nothing)"},
 	}
 	icons := [][3]string{
 		{"!", "waiting", "asking for permission or asked you a question"},

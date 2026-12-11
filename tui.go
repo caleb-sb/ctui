@@ -2,9 +2,12 @@ package main
 
 import (
 	"fmt"
+	"os"
+	"os/signal"
 	"path/filepath"
 	"sort"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/charmbracelet/bubbles/textinput"
@@ -112,6 +115,17 @@ func newModel(cfg Config, popup bool) *model {
 }
 
 func runTUI(cfg Config, popup bool) error {
+	if !popup {
+		// Closing the dashboard's window (e.g. prefix &) hangs up its terminal. Close the Claude
+		// windows as quitting does; there's no terminal left to restore.
+		hup := make(chan os.Signal, 1)
+		signal.Notify(hup, syscall.SIGHUP)
+		go func() {
+			<-hup
+			closeClaudeWindows(cfg.TmuxSession)
+			os.Exit(0)
+		}()
+	}
 	_, err := tea.NewProgram(newModel(cfg, popup), tea.WithAltScreen()).Run()
 	return err
 }
@@ -377,6 +391,40 @@ func (m *model) kill(r row) {
 	m.refresh(false)
 }
 
+// closeClaudeWindows kills every ctui-launched Claude pane in the session. The conversations are
+// kept, so enter resumes them.
+func closeClaudeWindows(sess string) {
+	for _, p := range listPanes() {
+		if p.Session != sess {
+			continue
+		}
+		if _, err := tmux("kill-pane", "-t", p.ID); err == nil {
+			_, _ = updateState(p.Ticket, func(s *State) { s.State = StExited })
+		}
+	}
+}
+
+// quit leaves the dashboard and closes its Claude windows, asking first if any of them is busy.
+// The popup only quits.
+func (m *model) quit() tea.Cmd {
+	if m.popup {
+		return tea.Quit
+	}
+	open, busy := 0, false
+	for _, r := range m.rows {
+		if r.alive() && r.Pane.Session == m.cfg.TmuxSession {
+			open++
+			busy = busy || r.Status == dWorking || r.Status == dStarting || r.Status == dWaiting
+		}
+	}
+	closeAll := func() tea.Cmd { closeClaudeWindows(m.cfg.TmuxSession); return tea.Quit }
+	if busy {
+		m.confirm(fmt.Sprintf("Quit and close %d Claude windows? [y/N]", open), closeAll)
+		return nil
+	}
+	return closeAll()
+}
+
 // ---------- update ----------
 
 func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -459,7 +507,7 @@ func (m *model) updateNormal(msg tea.KeyMsg) tea.Cmd {
 	moved := false
 	switch msg.String() {
 	case "q", "ctrl+c":
-		return tea.Quit
+		return m.quit()
 	case "esc":
 		if m.popup {
 			return tea.Quit

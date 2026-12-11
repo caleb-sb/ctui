@@ -181,6 +181,10 @@ bind-key C-f if-shell -F '#{@ctui_ticket}' \
 | `x` | kill the Claude window (keeps the worktree) |
 | `r`, `?`, `q` | refresh, help, quit (`esc` also quits in popup mode) |
 
+Quitting the dashboard (`q`, or closing its `dash` window) closes the Claude windows it opened. It asks first
+if any of them is working or waiting. The conversations are kept: `enter` on a ticket resumes it. Quitting
+`ctui --popup` closes nothing. Closing your terminal only detaches from tmux, so the windows keep running.
+
 The list shows every worktree of the superrepo (except `main`) plus every running ctui session.
 
 ## How status works
