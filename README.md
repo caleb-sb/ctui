@@ -58,7 +58,7 @@ followed by what it's about: `login-mockups try a card layout for the login page
 `explore` has no stages: the row shows just the type (as `XPLR`, its `label`) and name, and the blurb Claude writes says what
 it's about. `ctui stage` does nothing for it, so `finish_prompt` still works. Its instructions cover
 the usual kinds of exploration (design mockups, experiments in the codebase, and docs and diagrams in
-the `documentation/` Astro site) and tell Claude to make a worktree with `scripts/start-feature --explore <name> [<submodule>...]`
+the `documentation/` Astro site) and tell Claude to make a worktree with `scripts/make-worktree --explore <name> [<submodule>...]`
 before it changes files (no submodules for work only in the superrepo-root `documentation/`). A spike that has a ticket goes through the normal start, and Claude can pick
 `explore` for it.
 

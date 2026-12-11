@@ -14,7 +14,7 @@ type Worktree struct {
 	Path   string
 	Branch string
 	Repos  []string // submodules that are checked out in this worktree
-	Review bool     // branch.<branch>.review is true: start-feature made it as a review tree
+	Review bool     // branch.<branch>.review is true: make-worktree made it as a review tree
 }
 
 // ticketKey matches the ticket at the front of a worktree dir name such as "PROJ-5166-fix-rounding".

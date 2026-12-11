@@ -23,7 +23,7 @@ func defaultTypes() map[string]WorkType {
 		"feat": {
 			Colour: "#5fafff",
 			Stages: []string{"start", "investigate", "spec", "approve", "tests", "approve", "implement", "approve", "checks", "mr", "demo", "finish"},
-			Instructions: `Use scripts/start-feature to create the {ticket} worktree with the submodules the change touches. ` +
+			Instructions: `Use scripts/make-worktree to create the {ticket} worktree with the submodules the change touches. ` +
 				`Investigate the issue, then write a TDD implementation spec and wait for my approval. ` +
 				`Write the tests first and show me they fail, and wait for my approval. Then implement, ` +
 				`show the tests pass and wait for my approval. Then run the checks, open the MR and make the demo.`,
@@ -41,7 +41,7 @@ func defaultTypes() map[string]WorkType {
 				`{ctui} blurb {ticket} "<one-line summary, under 60 characters>" so it shows on my dashboard. ` +
 				`An exploration is usually design mockups, an experiment in the codebase, or documentation and diagrams ` +
 				`in documentation/ at the superrepo root (an Astro site). If it isn't clear which, or what I want, ask me. ` +
-				`Before you change any files, run scripts/start-feature --explore {ticket} [<submodule>...] with the ` +
+				`Before you change any files, run scripts/make-worktree --explore {ticket} [<submodule>...] with the ` +
 				`submodules you need. For work only in documentation/ at the superrepo root, give no submodules.`,
 		},
 		"review": {
