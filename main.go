@@ -11,6 +11,7 @@ const usage = `usage:
   ctui            open the dashboard (attaches the tmux session if you're outside tmux)
   ctui --popup    run the TUI once, e.g. from tmux display-popup; quits after you open a session
   ctui review TICKET       review the ticket's diff in tuicr (the dashboard's d), e.g. from a tmux popup
+  ctui attach TICKET       pick files under ~ and paste them into the ticket's Claude input, e.g. from a tmux popup
   ctui blurb TICKET TEXT   set the one-line ticket summary shown on the dashboard
   ctui type TICKET TYPE    set the kind of work (e.g. bug, feat, review) and print its stages
   ctui stage TICKET STAGE  set the stage the work is at
@@ -38,8 +39,14 @@ func main() {
 			os.Exit(2)
 		}
 		os.Exit(runExec(os.Args[2]))
+	case "_preview":
+		if len(os.Args) == 3 {
+			runPreview(os.Args[2])
+		}
+		return
 	case "licenses", "licences":
 		fmt.Printf("ctui bundles tuicr %s (https://github.com/agavra/tuicr) in release builds.\n\n%s", tuicrVersion, tuicrLicense)
+		fmt.Printf("\nctui includes fzf (https://github.com/junegunn/fzf).\n\n%s", fzfLicense)
 		return
 	case "-h", "--help", "help":
 		fmt.Print(usage)
@@ -67,12 +74,16 @@ func main() {
 		err = runTUI(cfg, false)
 	case "--popup":
 		err = runTUI(cfg, true)
-	case "review":
+	case "review", "attach":
 		if len(os.Args) != 3 {
-			fmt.Fprintln(os.Stderr, "usage: ctui review TICKET")
+			fmt.Fprintf(os.Stderr, "usage: ctui %s TICKET\n", arg)
 			os.Exit(2)
 		}
-		err = runReview(cfg, os.Args[2])
+		if arg == "review" {
+			err = runReview(cfg, os.Args[2])
+		} else {
+			err = runAttach(cfg, os.Args[2])
+		}
 		if err != nil && inTmux() {
 			// From a popup, stderr vanishes as it closes; the status line keeps it.
 			_, _ = tmux("display-message", "ctui: "+err.Error())

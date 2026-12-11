@@ -102,6 +102,17 @@ and you can export them again later. The release binaries carry tuicr, so it nee
 another tuicr, set `tuicr_cmd`. Its own settings live in tuicr's config; `code_context = true` there puts the code each comment is about in the
 export, which helps Claude.
 
+## Attaching files
+
+`ctui attach TICKET` (`prefix C-f` with the binding below) opens [fzf](https://github.com/junegunn/fzf)
+in a popup over the ticket's Claude window. It searches every file under `~`, with the ticket's worktree
+listed first. Pick files with `tab` and press `enter`: they're pasted into Claude's input without being sent,
+so you can carry on typing. Images (png, jpg, gif, webp) become `[Image #N]` attachments; other files
+go in as `@path` refs. `ctrl-/` toggles the preview and `esc` cancels.
+
+The search leaves out hidden directories, `.git`, `node_modules`, `target`, `build`, `dist`, `__pycache__`,
+`~/go`, `~/snap`, `~/Android`, and the other tickets' worktrees. fzf is compiled into ctui, so it needn't be installed.
+
 ## Install
 
 Download the binary for your platform from the
@@ -128,6 +139,7 @@ run `scripts/fetch-tuicr.sh` first and add `-tags bundle_tuicr`.
 
 The release binaries include [tuicr](https://github.com/agavra/tuicr) 0.30.0, which is MIT licensed
 (`third_party/tuicr/LICENSE`, or `ctui licenses`). It's unpacked to `~/.cache/ctui/` the first time you use it.
+Every build includes [fzf](https://github.com/junegunn/fzf), also MIT licensed (`third_party/fzf/LICENSE`).
 
 ## Use
 
@@ -135,6 +147,7 @@ The release binaries include [tuicr](https://github.com/agavra/tuicr) 0.30.0, wh
 - `ctui --popup` runs once and quits after you open a session. It's meant for a tmux popup.
 - `ctui review TICKET` runs the dashboard's `d` review for one ticket and quits when you're done. It's meant
   for a tmux popup over the ticket's Claude window, and puts the outcome (e.g. comments sent) on the status line.
+- `ctui attach TICKET` picks files to paste into the ticket's Claude input (see above). It's meant for a tmux popup too.
 - With tmux-resurrect, ctui adds its commands to `@resurrect-processes` on the running server (not your
   tmux.conf). When `ctui` is what starts tmux, a restore brings back the dashboard and resumes Claude in each
   ticket window.
@@ -149,6 +162,10 @@ bind-key C-g run-shell "tmux select-window -t '=claude:dash' && tmux switch-clie
 # prefix C-r: in a Claude window, review its ticket's diff in tuicr
 bind-key C-r if-shell -F '#{@ctui_ticket}' \
   'display-popup -E -w 90% -h 90% "ctui review #{@ctui_ticket}"' \
+  'display-message "not a ctui session"'
+# prefix C-f: in a Claude window, pick files to attach
+bind-key C-f if-shell -F '#{@ctui_ticket}' \
+  'display-popup -E -w 90% -h 85% "ctui attach #{@ctui_ticket}"' \
   'display-message "not a ctui session"'
 ```
 

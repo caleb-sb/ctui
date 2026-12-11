@@ -89,16 +89,22 @@ func capturePlain(pane string) string {
 
 // sendText types text into a pane as a bracketed paste (so newlines don't submit early), then presses Enter.
 func sendText(pane, text string) error {
+	if err := pasteText(pane, text); err != nil {
+		return err
+	}
+	time.Sleep(150 * time.Millisecond)
+	_, err := tmux("send-keys", "-t", pane, "Enter")
+	return err
+}
+
+// pasteText types text into a pane as a bracketed paste, without pressing Enter.
+func pasteText(pane, text string) error {
 	cmd := exec.Command("tmux", "load-buffer", "-b", "ctui-send", "-")
 	cmd.Stdin = strings.NewReader(text)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("tmux load-buffer: %s", strings.TrimSpace(string(out)))
 	}
-	if _, err := tmux("paste-buffer", "-p", "-d", "-b", "ctui-send", "-t", pane); err != nil {
-		return err
-	}
-	time.Sleep(150 * time.Millisecond)
-	_, err := tmux("send-keys", "-t", pane, "Enter")
+	_, err := tmux("paste-buffer", "-p", "-d", "-b", "ctui-send", "-t", pane)
 	return err
 }
 
