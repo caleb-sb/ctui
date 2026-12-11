@@ -151,7 +151,7 @@ bind-key C-d run-shell "tmux select-window -t '=claude:dash' && tmux switch-clie
 | `i` | send a reply without switching (blocked while a prompt is showing) |
 | `d` | review the worktree's submodules in tuicr (see above) |
 | `a` | approve the stage (only while the ticket is waiting for your approval, ◆) |
-| `f` | send `finish_prompt` (Claude checks it's pushed, then runs `finish-feature`) |
+| `f` | send `finish_prompt` (Claude checks it's pushed, then runs `remove-worktree`) |
 | `x` | kill the Claude window (keeps the worktree) |
 | `r`, `?`, `q` | refresh, help, quit (`esc` also quits in popup mode) |
 

@@ -462,7 +462,7 @@ func (m *model) helpView() string {
 		{"i", "send a reply to the selected session without switching to it"},
 		{"d", "review: comment on a submodule's diff in tuicr; exporting (y) sends the comments. Asks which submodule if more than one has changes"},
 		{"a", "approve the stage, while the ticket is waiting for your approval (◆)"},
-		{"f", "send the finish prompt (check it's pushed, then finish-feature)"},
+		{"f", "send the finish prompt (check it's pushed, then remove-worktree)"},
 		{"x", "kill the Claude window (keeps the worktree)"},
 		{"r", "refresh now"},
 		{"q", "quit (esc also quits in --popup mode)"},

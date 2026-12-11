@@ -36,7 +36,7 @@ const defaultExplorePrompt = `We're starting an exploration called {ticket}. It 
 	`then run {ctui} type {ticket} explore. It prints what to do next. Follow it. What we're exploring: {brief}`
 
 const defaultFinishPrompt = `We're wrapping up {ticket}. Check that everything in the {ticket} worktree is committed and pushed ` +
-	`and tell me if anything isn't. If it's all clean, run {ctui} stage {ticket} finish, then use scripts/finish-feature ` +
+	`and tell me if anything isn't. If it's all clean, run {ctui} stage {ticket} finish, then use scripts/remove-worktree ` +
 	`to tear down the {ticket} worktree.`
 
 const defaultReviewPrompt = `My review comments on {repo} in the {ticket} worktree. File paths are relative to {repo_path}.
